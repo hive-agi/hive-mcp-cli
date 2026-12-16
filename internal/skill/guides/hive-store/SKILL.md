@@ -1,6 +1,6 @@
 ---
 name: hive-store
-description: Use the hive store: browse the addon catalog, understand what an addon does and what it depends on, subscribe, sign a machine in with hive login, and make a licensed coordinate resolve. Use when the user asks what hive addons exist, what a subscription includes, how to buy or pay for one, how to mint or revoke a token, why a licensed artifact will not resolve, or what version an addon is on. Covers the public API endpoints an agent or a build can read without any credential.
+description: Use the hive store to browse the addon catalog, understand what an addon does and what it depends on, subscribe, sign a machine in with hive login, and make a licensed coordinate resolve. Use when the user asks what hive addons exist, what a subscription includes, how to buy or pay for one, how to mint or revoke a token, why a licensed artifact will not resolve, or what version an addon is on. Covers the public API endpoints an agent or a build can read without any credential.
 ---
 
 # The hive store
