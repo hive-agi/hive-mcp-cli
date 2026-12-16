@@ -176,11 +176,11 @@ token and no hive-mcp checkout. The same seed pack lives in hive-mcp under
 `resources/hive-mcp/skills/`, where `memory seed` imports it into memory and the knowledge
 graph.
 
-Coming with the next bb-mcp release (open, not merged yet): MCP prompts `hive-start`,
-`hive-catchup` and `hive-wrap`, which most clients show as slash commands
-([bb-mcp#75](https://github.com/hive-agi/bb-mcp/pull/75)), and Skills over MCP (SEP-2640),
-so a connected client lists the same skills with nothing installed
-([bb-mcp#76](https://github.com/hive-agi/bb-mcp/pull/76)).
+In bb-mcp v1.4.6: MCP prompts `hive-start`, `hive-catchup` and `hive-wrap`, which most
+MCP clients show as slash commands ([bb-mcp#75](https://github.com/hive-agi/bb-mcp/pull/75)),
+and Skills over MCP (SEP-2640), so a connected client lists the same skills with nothing
+installed ([bb-mcp#76](https://github.com/hive-agi/bb-mcp/pull/76)). Skills over MCP is an
+MCP extension the client must support (beta in the SDKs), so not every client lists skills yet.
 
 ## Let Claude do it
 

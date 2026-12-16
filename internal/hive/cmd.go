@@ -126,10 +126,11 @@ Skills and prompts:
   hive guide --install       # write them to ~/.claude/skills and ~/.agents/skills
   hive addon skill <id>      # render a skill for one addon, from the store catalog
 
-  On the next bb-mcp release (open, not merged yet): the MCP prompts hive-start,
-  hive-catchup and hive-wrap, which most clients show as slash commands
-  (bb-mcp pull 75), and Skills over MCP (SEP-2640), so a connected client lists
-  the skills without installing anything (bb-mcp pull 76).`,
+  In bb-mcp v1.4.6: the MCP prompts hive-start, hive-catchup and hive-wrap,
+  which most MCP clients show as slash commands (bb-mcp pull 75), and Skills
+  over MCP (SEP-2640), so a connected client lists the skills with nothing
+  installed (bb-mcp pull 76). Skills over MCP is an MCP extension the client
+  must support (beta in the SDKs), so not every client lists skills yet.`,
 
 	Cmds: []*bonzai.Cmd{helpCmd, setupCmd, updateCmd, startCmd, loginCmd, logoutCmd, authCmd, addonCmd, cloakCmd, doctorCmd, detectCmd, guideCmd, storeCmd},
 
