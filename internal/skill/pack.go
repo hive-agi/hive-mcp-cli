@@ -4,16 +4,19 @@
 // The hive seed pack: hive's operating knowledge, shipped inside the CLI as
 // skill files in the Agent Skills format (YAML front matter + markdown).
 //
-// The same seven skills are the source of truth in hive-mcp under
-// resources/hive-mcp/skills/, where `memory seed` imports them into hive's
-// memory and the ling primer reads them. They are embedded here as well so
-// that a first run on a machine with no hive-mcp checkout, no network and no
-// token still leaves the guidance in the user's skills directory: the
-// installer runs before anything else exists.
+// The same skills are the source of truth in hive-mcp under
+// resources/hive-mcp/skills/ (indexed by resources/hive-mcp/seed-pack.edn),
+// where `memory seed` imports them into hive's memory and the ling primer
+// reads them. They are embedded here as well so that a first run on a machine
+// with no hive-mcp checkout, no network and no token still leaves the guidance
+// in the user's skills directory: the installer runs before anything else
+// exists.
 //
-// Keep the two copies byte-identical. TestSeedPackCarriesValidFrontmatter and
-// TestSeedPackIncludesTheOperatingSkills pin the contract; refresh the copies
-// from hive-mcp when a skill body changes there (README, Development).
+// Keep the two copies byte-identical. The tests in pack_test.go hold the
+// front matter to the Agent Skills spec (only the spec's fields, name equal
+// to the directory, description 1..1024) and pin hive-getting-started as the
+// entry point; refresh the copies from hive-mcp when a skill changes there
+// (README, Development).
 package skill
 
 import (

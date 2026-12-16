@@ -10,7 +10,7 @@
 // point of them: they are what a first run leaves behind for an agent to read.
 //
 // The seed pack (pack.go) is the second embedded group: hive's operating
-// knowledge, the same seven skills hive-mcp ships under resources/hive-mcp/skills.
+// knowledge, the same skills hive-mcp ships under resources/hive-mcp/skills.
 package skill
 
 import (

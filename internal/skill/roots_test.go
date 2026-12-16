@@ -80,7 +80,7 @@ func TestInstallToRootsWritesEveryRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	results := InstallToRoots(roots, skills)
+	results := InstallToRoots(roots, skills, InstallOpts{})
 	if len(results) != 2 {
 		t.Fatalf("want 2 results, got %d", len(results))
 	}
@@ -104,7 +104,7 @@ func TestInstallToRootsWritesEveryRoot(t *testing.T) {
 	}
 
 	// A second pass over the same roots changes nothing.
-	for _, r := range InstallToRoots(roots, skills) {
+	for _, r := range InstallToRoots(roots, skills, InstallOpts{}) {
 		for _, w := range r.Written {
 			if w.Changed {
 				t.Errorf("%s/%s: re-install rewrote an identical file", r.Root.Name, w.Name)
@@ -128,7 +128,7 @@ func TestInstallToRootsKeepsGoingAfterAFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	results := InstallToRoots(roots, skills)
+	results := InstallToRoots(roots, skills, InstallOpts{})
 	if results[0].Err == nil {
 		t.Fatal("a root under a regular file must report an error")
 	}

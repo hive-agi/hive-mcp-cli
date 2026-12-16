@@ -29,6 +29,7 @@ var addonSkillCmd = &bonzai.Cmd{
 			{Name: "id", Desc: "Addon id, or an unambiguous shorthand. Omit for every addon.", Type: "string"},
 			{Name: "install", Desc: "Write the skills to disk instead of printing them", Type: "boolean"},
 			{Name: "owned", Desc: "Only addons the signed-in account (hive login) is entitled to", Type: "boolean"},
+			{Name: "force", Desc: "With install: overwrite skills that diverged from what hive installed (user edits, same-named third-party skills)", Type: "boolean"},
 		},
 	},
 
@@ -51,7 +52,10 @@ cannot go stale, and a pasted command that does not run is worse than none.
 
 --install writes both user-level roots: ~/.claude/skills (Claude Code) and
 ~/.agents/skills (the cross-client path Codex, Gemini CLI, Cursor and others
-read).
+read). It never overwrites a skill it did not write: each root keeps a
+.hive-skills.json manifest with the sha256 of every file hive installed, and a
+file that no longer matches (you edited it, or another tool installed a skill
+of the same name) is skipped and reported diverged. --force overwrites.
 
 Environment:
   HIVE_SKILLS_DIR          where Claude Code's copy goes (default ~/.claude/skills)
@@ -86,7 +90,7 @@ Environment:
 			return nil
 		}
 
-		_, err = installSkills(skills)
+		_, err = installSkills(skills, skill.InstallOpts{Force: forceFlag(args)})
 		return err
 	},
 }
@@ -101,8 +105,9 @@ func skillFlags(args []string) (install, owned bool, rest []string) {
 			install = true
 		case "--owned", "-o", "owned", "owned=true":
 			owned = true
-		case "install=false", "owned=false":
-			// an MCP client may send the negative explicitly
+		case "install=false", "owned=false", "force=true", "force=false":
+			// an MCP client may send the negative explicitly; force is read
+			// by forceFlag
 		default:
 			if !strings.HasPrefix(a, "-") {
 				rest = append(rest, a)
@@ -110,6 +115,19 @@ func skillFlags(args []string) (install, owned bool, rest []string) {
 		}
 	}
 	return install, owned, rest
+}
+
+// forceFlag reports whether ARGS ask an install to overwrite skills that
+// diverged from what hive installed (user edits, same-named third-party
+// skills). Off by default: an install never clobbers what it did not write.
+func forceFlag(args []string) bool {
+	for _, a := range args {
+		switch a {
+		case "--force", "-f", "force=true":
+			return true
+		}
+	}
+	return false
 }
 
 // skillTargets picks which addons to render.
