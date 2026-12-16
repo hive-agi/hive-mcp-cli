@@ -85,7 +85,7 @@ Usage:
 var Cmd = &bonzai.Cmd{
 	Name:  "hive",
 	Alias: "hive-mcp",
-	Vers:  "v0.4.0",
+	Vers:  "v0.5.0",
 	Short: "automated hive-mcp setup CLI",
 
 	// MCP metadata for AI tool discovery
