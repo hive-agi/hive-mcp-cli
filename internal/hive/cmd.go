@@ -9,6 +9,7 @@ import (
 	"github.com/hive-agi/hive-mcp-cli/internal/detect"
 	"github.com/hive-agi/hive-mcp-cli/internal/doctor"
 	"github.com/hive-agi/hive-mcp-cli/internal/setup"
+	"github.com/hive-agi/hive-mcp-cli/internal/version"
 )
 
 // showHelp displays help information for a command
@@ -85,7 +86,7 @@ Usage:
 var Cmd = &bonzai.Cmd{
 	Name:  "hive",
 	Alias: "hive-mcp",
-	Vers:  "v0.5.0",
+	Vers:  version.String(), // stamped from the release tag, never by hand
 	Short: "automated hive-mcp setup CLI",
 
 	// MCP metadata for AI tool discovery
