@@ -166,12 +166,19 @@ agent client reads:
 | `~/.claude/skills/` | Claude Code |
 | `~/.agents/skills/` | Codex (`$HOME/.agents/skills`), Gemini CLI (alias of `~/.gemini/skills`), Cursor, and other Agent Skills clients |
 
-Nine skills land in each: the two setup guides (`hive-mcp-setup`, `hive-store`) and hive's
-seed pack of operating knowledge (`tools-tour`, `carto-editing`, `repl-and-ports`,
-`git-and-shipping`, `kanban-and-memory`, `swarm-and-lings`, `guards`). The same seed pack
-lives in hive-mcp under `resources/hive-mcp/skills/`, where `memory seed` imports it into
-hive's memory; the CLI embeds it so a first run works with no hive-mcp checkout, no network
-and no token.
+Each root gets the setup guides (`hive-mcp-setup`, `hive-store`) and hive's seed pack of
+operating knowledge, starting with `hive-getting-started` (`hive guide` lists the current
+set). The seed pack lives in hive-mcp under `resources/hive-mcp/skills/`, where
+`memory seed` imports it into hive's memory; the CLI embeds it so a first run works with
+no hive-mcp checkout, no network and no token. Every skill follows the
+[Agent Skills spec](https://agentskills.io/specification): only the spec's front-matter
+fields.
+
+**It never overwrites a skill it did not write.** Each root keeps a `.hive-skills.json`
+manifest with the sha256 of every file hive installed. A skill whose file no longer matches
+(you edited it, or another tool installed a skill of the same name in the shared
+`~/.agents/skills`) is skipped and reported `diverged`; `hive guide --install --force`
+overwrites it.
 
 In Claude Code (or Codex) you can then say:
 
@@ -284,10 +291,11 @@ test/vm/customer-journey.sh --dev    # a customer's first run on a fresh Ubuntu 
 `internal/skill/pack/<name>/SKILL.md` is a copy of hive-mcp's
 `resources/hive-mcp/skills/<name>/SKILL.md` (the source of truth, indexed by
 `resources/hive-mcp/seed-pack.edn` and imported into memory by `memory seed`).
-The CLI embeds the same seven skills so `hive guide --install` works before any
-hive-mcp checkout exists. When a skill body changes in hive-mcp, refresh the
-copy from that repo; `go test ./internal/skill/` pins the names, the matching
-frontmatter and the idempotent install.
+The CLI embeds the same skills so `hive guide --install` works before any
+hive-mcp checkout exists. When a skill changes in hive-mcp, refresh the whole
+`pack/` directory from that repo; `go test ./internal/skill/` derives the set from
+the embedded directories, holds every skill to the Agent Skills spec's allowed
+front-matter fields, and pins the no-clobber manifest rule.
 
 ### How sign-in is built
 
