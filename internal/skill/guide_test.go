@@ -75,7 +75,7 @@ func TestGuidesInstallIdempotently(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := InstallAll(root, guides)
+	first, err := InstallAll(root, guides, InstallOpts{})
 	if err != nil {
 		t.Fatalf("first install: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestGuidesInstallIdempotently(t *testing.T) {
 			t.Errorf("%s: first install reported unchanged", w.Name)
 		}
 	}
-	second, err := InstallAll(root, guides)
+	second, err := InstallAll(root, guides, InstallOpts{})
 	if err != nil {
 		t.Fatalf("second install: %v", err)
 	}

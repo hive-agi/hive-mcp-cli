@@ -5,12 +5,11 @@ import (
 	"strings"
 
 	"github.com/BuddhiLW/bonzai"
-	"github.com/fatih/color"
 	"github.com/hive-agi/hive-mcp-cli/internal/skill"
 	"github.com/hive-agi/hive-mcp-cli/internal/store"
 )
 
-// addonSkillCmd renders a Claude Code skill for one addon.
+// addonSkillCmd renders an Agent Skill for one addon.
 //
 // The skill is a PROJECTION of the catalog, not a hand-written guide: every
 // line it emits comes from a field the store sends. That is what keeps it from
@@ -22,22 +21,23 @@ import (
 var addonSkillCmd = &bonzai.Cmd{
 	Name:  "skill",
 	Alias: "skills",
-	Short: "render Claude Code skills for addons",
+	Short: "render Agent Skills for addons",
 
 	Mcp: &bonzai.McpMeta{
-		Desc: "Render a Claude Code skill teaching how to use a hive addon: what it is, whether its coordinate resolves today, the capabilities it provides and needs, the addons above and below it, and every extension point it opens with the port and registrar to implement. With no id, renders one skill per addon in the catalog. Use install=true to write them under the user's skills directory.",
+		Desc: "Render an Agent Skill teaching how to use a hive addon: what it is, whether its coordinate resolves today, the capabilities it provides and needs, the addons above and below it, and every extension point it opens with the port and registrar to implement. With no id, renders one skill per addon in the catalog. Use install=true to write them under the user's skills directories (~/.claude/skills and the cross-client ~/.agents/skills).",
 		Params: []bonzai.McpParam{
 			{Name: "id", Desc: "Addon id, or an unambiguous shorthand. Omit for every addon.", Type: "string"},
 			{Name: "install", Desc: "Write the skills to disk instead of printing them", Type: "boolean"},
 			{Name: "owned", Desc: "Only addons the signed-in account (hive login) is entitled to", Type: "boolean"},
+			{Name: "force", Desc: "With install: overwrite skills that diverged from what hive installed (user edits, same-named third-party skills)", Type: "boolean"},
 		},
 	},
 
-	Long: `Render a Claude Code skill per addon, from the storefront catalog.
+	Long: `Render an Agent Skill per addon, from the storefront catalog.
 
   hive addon skill <id>          print one skill
   hive addon skill               print a skill for every addon
-  hive addon skill --install     write them to your skills directory
+  hive addon skill --install     write them to every skills directory your agents read
   hive addon skill --owned --install
                                  write only the ones you are entitled to
 
@@ -50,10 +50,18 @@ The skills deliberately carry no invented tool invocations. Ask the running
 host for its command surface; a listing derived from the live handler table
 cannot go stale, and a pasted command that does not run is worse than none.
 
+--install writes both user-level roots: ~/.claude/skills (Claude Code) and
+~/.agents/skills (the cross-client path Codex, Gemini CLI, Cursor and others
+read). It never overwrites a skill it did not write: each root keeps a
+.hive-skills.json manifest with the sha256 of every file hive installed, and a
+file that no longer matches (you edited it, or another tool installed a skill
+of the same name) is skipped and reported diverged. --force overwrites.
+
 Environment:
-  HIVE_SKILLS_DIR    where --install writes (default ~/.claude/skills)
-  HIVE_STORE_URL     the store to talk to (default https://store.hive-mcp.com)
-  HIVE_STORE_TOKEN   overrides the hive login session (CI); rendering works without either`,
+  HIVE_SKILLS_DIR          where Claude Code's copy goes (default ~/.claude/skills)
+  HIVE_AGENTS_SKILLS_DIR   the cross-client root (default ~/.agents/skills)
+  HIVE_STORE_URL           the store to talk to (default https://store.hive-mcp.com)
+  HIVE_STORE_TOKEN         overrides the hive login session (CI); rendering works without either`,
 
 	Do: func(x *bonzai.Cmd, args ...string) error {
 		install, owned, rest := skillFlags(args)
@@ -82,25 +90,8 @@ Environment:
 			return nil
 		}
 
-		root := skill.DefaultRoot()
-		written, err := skill.InstallAll(root, skills)
-		if err != nil {
-			return err
-		}
-		changed := 0
-		for _, w := range written {
-			mark := "unchanged"
-			if w.Changed {
-				mark = color.GreenString("written")
-				changed++
-			}
-			fmt.Printf("  %-28s %s\n", w.Name, mark)
-		}
-		fmt.Printf("\n%d skill(s) under %s, %d changed.\n", len(written), root, changed)
-		if changed > 0 {
-			fmt.Println("Claude Code picks them up on its next start.")
-		}
-		return nil
+		_, err = installSkills(skills, skill.InstallOpts{Force: forceFlag(args)})
+		return err
 	},
 }
 
@@ -114,8 +105,9 @@ func skillFlags(args []string) (install, owned bool, rest []string) {
 			install = true
 		case "--owned", "-o", "owned", "owned=true":
 			owned = true
-		case "install=false", "owned=false":
-			// an MCP client may send the negative explicitly
+		case "install=false", "owned=false", "force=true", "force=false":
+			// an MCP client may send the negative explicitly; force is read
+			// by forceFlag
 		default:
 			if !strings.HasPrefix(a, "-") {
 				rest = append(rest, a)
@@ -123,6 +115,19 @@ func skillFlags(args []string) (install, owned bool, rest []string) {
 		}
 	}
 	return install, owned, rest
+}
+
+// forceFlag reports whether ARGS ask an install to overwrite skills that
+// diverged from what hive installed (user edits, same-named third-party
+// skills). Off by default: an install never clobbers what it did not write.
+func forceFlag(args []string) bool {
+	for _, a := range args {
+		switch a {
+		case "--force", "-f", "force=true":
+			return true
+		}
+	}
+	return false
 }
 
 // skillTargets picks which addons to render.

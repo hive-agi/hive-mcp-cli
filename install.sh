@@ -10,8 +10,9 @@
 #      SHA256SUMS before it is made executable, so this is the part you do NOT
 #      have to take on faith. See "How this verifies itself" below.
 #   3. Nothing else. It never asks for root, never writes outside $BIN_DIR and
-#      the skills directory, and never edits a shell rc file unless you pass
-#      --setup.
+#      the two user-level skills directories (~/.claude/skills and the
+#      cross-client ~/.agents/skills), and never edits a shell rc file unless
+#      you pass --setup.
 #
 # HOW THIS VERIFIES ITSELF
 #

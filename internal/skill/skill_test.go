@@ -134,18 +134,18 @@ func TestInstallIsIdempotent(t *testing.T) {
 	root := t.TempDir()
 	s := Render(sample())
 
-	first, err := Install(root, s)
+	first, err := InstallAll(root, []Skill{s}, InstallOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !first.Changed {
+	if !first[0].Changed {
 		t.Fatal("the first install must report a change")
 	}
-	second, err := Install(root, s)
+	second, err := InstallAll(root, []Skill{s}, InstallOpts{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second.Changed {
+	if second[0].Changed {
 		t.Fatal("re-installing an identical skill must not rewrite it")
 	}
 
@@ -162,7 +162,7 @@ func TestInstallRefusesANameThatWouldEscapeTheRoot(t *testing.T) {
 	// Name comes from a catalog this process did not author.
 	root := t.TempDir()
 	for _, bad := range []string{"../evil", "a/b", "..", ""} {
-		if _, err := Install(root, Skill{Name: bad, Body: "x"}); err == nil {
+		if _, err := Install(root, Skill{Name: bad, Body: "x"}, InstallOpts{}); err == nil {
 			t.Fatalf("expected %q to be refused", bad)
 		}
 	}
