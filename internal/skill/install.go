@@ -195,13 +195,17 @@ type InstallOpts struct {
 //	no file on disk            -> write it, record its hash
 //	identical to the body      -> unchanged, record its hash
 //	manifest hash == on disk   -> hive wrote it, replace it, record the new hash
+//	no manifest entry, on-disk
+//	hash is a body hive once
+//	shipped (knownHashes)      -> a pre-manifest install of hive's: replace,
+//	                              record
 //	otherwise                  -> the user (or another tool) owns it: skip,
 //	                              report diverged, touch nothing
 //
-// A root with no manifest entry for a name that exists on disk is DIVERGED,
-// not "ours to replace": ~/.agents/skills is a shared directory other tools
-// write into, so a same-named skill there belongs to whoever put it there.
-// Force overrides the skip.
+// A root with no manifest entry for a name that exists on disk is DIVERGED
+// unless its bytes are a known hive body: ~/.agents/skills is a shared
+// directory other tools write into, so a same-named skill there belongs to
+// whoever put it there. Force overrides the skip.
 //
 // It refuses to write outside root, because Name comes from a catalog this
 // process did not author: an id carrying a path separator would otherwise
@@ -233,10 +237,13 @@ func installOne(root string, s Skill, opts InstallOpts, m *Manifest) (Written, e
 
 	case readErr == nil:
 		// Something is there and it is not the embedded body. Overwrite only
-		// when the manifest proves hive put it there and the file is still
-		// that same installed copy, unless --force.
-		recorded, ours := m.Skills[s.Name]
-		if !opts.Force && !(ours && recorded == Hash(string(prior))) {
+		// when hive provably wrote it, unless --force: the manifest records
+		// this exact copy, or (no entry: an install from before the manifest
+		// existed) its bytes are a body hive once shipped under this name.
+		have := Hash(string(prior))
+		recorded, inManifest := m.Skills[s.Name]
+		ours := (inManifest && recorded == have) || (!inManifest && knownShipped(s.Name, have))
+		if !opts.Force && !ours {
 			w.Status = StatusDiverged
 			return w, nil
 		}
