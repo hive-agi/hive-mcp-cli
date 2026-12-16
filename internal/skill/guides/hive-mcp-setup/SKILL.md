@@ -1,6 +1,6 @@
 ---
 name: hive-mcp-setup
-description: Set up the hive-mcp harness on this machine, end to end: the batteries-included FOSS build, or a licensed build for someone who already has a store token. Use when the user says "help me set up hive-mcp", "set up the hive harness locally", "I have a key / a token / a subscription", "install the FOSS build", "set up hive-mcp with my subscription", or when `hive doctor` reports a broken install and they want it repaired. Also covers verifying the install, registering it with Claude Code, and the catchup/wrap rituals a first session needs.
+description: Set up the hive-mcp harness on this machine, end to end, either the batteries-included FOSS build, or a licensed build for someone who already has a store token. Use when the user says "help me set up hive-mcp", "set up the hive harness locally", "I have a key / a token / a subscription", "install the FOSS build", "set up hive-mcp with my subscription", or when `hive doctor` reports a broken install and they want it repaired. Also covers verifying the install, registering it with Claude Code, and the catchup/wrap rituals a first session needs.
 ---
 
 # Setting up hive-mcp
