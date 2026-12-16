@@ -155,6 +155,33 @@ to tracked files, a detached HEAD, or no tracked branch is left alone, with the
 command that gets it unstuck. Restart your MCP clients afterwards (and `hive start`
 the backend again after `--all`).
 
+## Skills and prompts
+
+**hive ships its operating knowledge as Agent Skills, the [agentskills.io](https://agentskills.io)
+standard that Claude Code, Codex, Cursor, Gemini CLI and Copilot all read.
+`hive guide --install` writes the same set to `~/.claude/skills` and `~/.agents/skills`, so
+each client reads them, and one `memory seed` puts them into memory and the knowledge graph.**
+
+An Agent Skill is a directory holding a `SKILL.md`: YAML frontmatter and markdown. This CLI
+carries two things:
+
+| Command | Does |
+|---|---|
+| `hive guide` | lists the guides embedded in this binary: the two setup guides (`hive-mcp-setup`, `hive-store`) and the seed pack of hive's operating knowledge (`hive-getting-started` once hive-mcp #875 lands, then `tools-tour`, `carto-editing`, `repl-and-ports`, `git-and-shipping`, `kanban-and-memory`, `swarm-and-lings`, `guards`) |
+| `hive guide --install` | writes them to **both** user-level skill roots: `~/.claude/skills` and `~/.agents/skills` |
+| `hive addon skill <id>` | renders a skill for one addon from the store catalog, or `--install` writes them all |
+
+Embedded, so a first run on a bare machine leaves the procedure behind with no network, no
+token and no hive-mcp checkout. The same seed pack lives in hive-mcp under
+`resources/hive-mcp/skills/`, where `memory seed` imports it into memory and the knowledge
+graph.
+
+Coming with the next bb-mcp release (open, not merged yet): MCP prompts `hive-start`,
+`hive-catchup` and `hive-wrap`, which most clients show as slash commands
+([bb-mcp#75](https://github.com/hive-agi/bb-mcp/pull/75)), and Skills over MCP (SEP-2640),
+so a connected client lists the same skills with nothing installed
+([bb-mcp#76](https://github.com/hive-agi/bb-mcp/pull/76)).
+
 ## Let Claude do it
 
 The installer also teaches your agents the whole procedure. `hive guide --install`

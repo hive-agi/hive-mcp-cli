@@ -106,7 +106,7 @@ Commands:
   cloak   - Sealing: hive cloak status | unlock | reveal id=X reason=... | help
   doctor  - Diagnose and fix common issues
   detect  - Detect system prerequisites and installed components
-  guide   - Install the setup skills Claude Code reads
+  guide   - Install the setup skills your agents read
   store   - Paste an artifact token by hand (hive store login)
   help    - Display help information
 
@@ -115,7 +115,21 @@ Getting started:
   hive start                 # boot the backend
   hive update                # later: pull the latest bb-mcp release (--all: hive-mcp too)
   hive login               # subscribers: sign in; paid addons now resolve
-  hive addon add hive-carto  # load one into the host, then restart Claude Code`,
+  hive addon add hive-carto  # load one into the host, then restart Claude Code
+
+Skills and prompts:
+  hive ships its operating knowledge as Agent Skills, the agentskills.io standard
+  that Claude Code, Codex, Cursor, Gemini CLI and Copilot all read. hive guide
+  --install writes the same set to ~/.claude/skills and ~/.agents/skills.
+
+  hive guide                 # list the embedded guides and the seed-pack skills
+  hive guide --install       # write them to ~/.claude/skills and ~/.agents/skills
+  hive addon skill <id>      # render a skill for one addon, from the store catalog
+
+  On the next bb-mcp release (open, not merged yet): the MCP prompts hive-start,
+  hive-catchup and hive-wrap, which most clients show as slash commands
+  (bb-mcp pull 75), and Skills over MCP (SEP-2640), so a connected client lists
+  the skills without installing anything (bb-mcp pull 76).`,
 
 	Cmds: []*bonzai.Cmd{helpCmd, setupCmd, updateCmd, startCmd, loginCmd, logoutCmd, authCmd, addonCmd, cloakCmd, doctorCmd, detectCmd, guideCmd, storeCmd},
 
