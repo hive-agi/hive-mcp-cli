@@ -157,8 +157,23 @@ the backend again after `--all`).
 
 ## Let Claude do it
 
-The installer also teaches Claude Code the whole procedure. It installs two skills and
-a small setup MCP server. In Claude Code you can then say:
+The installer also teaches your agents the whole procedure. `hive guide --install`
+(which `install.sh` runs) writes the skills to **both** user-level skill directories an
+agent client reads:
+
+| Directory | Read by |
+|---|---|
+| `~/.claude/skills/` | Claude Code |
+| `~/.agents/skills/` | Codex (`$HOME/.agents/skills`), Gemini CLI (alias of `~/.gemini/skills`), Cursor, and other Agent Skills clients |
+
+Nine skills land in each: the two setup guides (`hive-mcp-setup`, `hive-store`) and hive's
+seed pack of operating knowledge (`tools-tour`, `carto-editing`, `repl-and-ports`,
+`git-and-shipping`, `kanban-and-memory`, `swarm-and-lings`, `guards`). The same seed pack
+lives in hive-mcp under `resources/hive-mcp/skills/`, where `memory seed` imports it into
+hive's memory; the CLI embeds it so a first run works with no hive-mcp checkout, no network
+and no token.
+
+In Claude Code (or Codex) you can then say:
 
 > set up hive for me
 
@@ -225,7 +240,7 @@ hive guide --install && claude mcp add hive-setup --scope user -- hive-setup-mcp
 | `hive addon status` | shows what the host would mount, and why not |
 | `hive doctor [--fix]` | runs health checks |
 | `hive detect` | reports prerequisites and services, read-only |
-| `hive guide [--install]` | prints or installs the setup skills |
+| `hive guide [--install]` | prints or installs the setup guides and the seed-pack skills |
 | `hive store login [--check]` | pastes an artifact token by hand, or checks the wiring |
 
 Environment variables:
@@ -238,6 +253,8 @@ Environment variables:
 | `HIVE_STORE_URL` | the store (`https://store.hive-mcp.com`) |
 | `HIVE_AUTH_ISSUER`, `HIVE_AUTH_CLIENT_ID` | the sign-in realm and client, for a dev realm |
 | `HIVE_CREDENTIAL_STORE` | `keyring` or `file`, to force a backend |
+| `HIVE_SKILLS_DIR` | where `hive guide --install` writes the Claude Code copy (`~/.claude/skills`) |
+| `HIVE_AGENTS_SKILLS_DIR` | the cross-client skills root (`~/.agents/skills`, read by Codex, Gemini CLI, Cursor) |
 | `HIVE_CONFIG_DIR` | where the session is kept (`~/.config/hive`) |
 
 `hive-setup-mcp` exposes these commands as MCP tools (`hive_setup`, `hive_doctor`,
@@ -261,6 +278,16 @@ test/vm/customer-journey.sh --dev    # a customer's first run on a fresh Ubuntu 
   Code, runs `install.sh` and `hive setup` (which registers hive through
   `bb-mcp setup`), and checks `claude mcp list` from an unrelated project. It prints PASS or FAIL for each stage. `HIVE_MCP_LAUNCHER`
   swaps in a dev launcher, and `test/vm/hive-vm` drives the VM by hand.
+
+### The seed pack copy
+
+`internal/skill/pack/<name>/SKILL.md` is a copy of hive-mcp's
+`resources/hive-mcp/skills/<name>/SKILL.md` (the source of truth, indexed by
+`resources/hive-mcp/seed-pack.edn` and imported into memory by `memory seed`).
+The CLI embeds the same seven skills so `hive guide --install` works before any
+hive-mcp checkout exists. When a skill body changes in hive-mcp, refresh the
+copy from that repo; `go test ./internal/skill/` pins the names, the matching
+frontmatter and the idempotent install.
 
 ### How sign-in is built
 

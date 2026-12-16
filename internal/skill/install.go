@@ -10,6 +10,18 @@ import (
 	"strings"
 )
 
+// Root is one user-level skills directory an agent client reads.
+//
+// hive writes two: Claude Code's own directory, and the cross-client path
+// ~/.agents/skills, which Codex ($HOME/.agents/skills), Gemini CLI (an alias
+// of ~/.gemini/skills) and Cursor (~/.agents/skills as well as
+// ~/.cursor/skills) all scan. Writing only ~/.claude/skills left a Codex or
+// Cursor user with nothing to read.
+type Root struct {
+	Name string // "claude" or "agents"
+	Path string
+}
+
 // DefaultRoot is where Claude Code reads user skills from.
 // HIVE_SKILLS_DIR overrides it, which is what a test and a non-default
 // CLAUDE_CONFIG_DIR both need.
@@ -25,6 +37,38 @@ func DefaultRoot() string {
 		return "skills"
 	}
 	return filepath.Join(home, ".claude", "skills")
+}
+
+// AgentsRoot is the cross-client user-level skills directory: the Agent Skills
+// standard's interoperable location, read by Codex, Gemini CLI, Cursor and
+// others. HIVE_AGENTS_SKILLS_DIR overrides it.
+func AgentsRoot() string {
+	if d := strings.TrimSpace(os.Getenv("HIVE_AGENTS_SKILLS_DIR")); d != "" {
+		return d
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".agents", "skills")
+}
+
+// Roots returns every user-level skills directory hive installs into, in
+// report order: Claude Code first, then the cross-client path. A root that
+// resolves empty (no home directory) or duplicates an earlier one is skipped.
+func Roots() []Root {
+	out := make([]Root, 0, 2)
+	seen := map[string]bool{}
+	add := func(name, path string) {
+		if path == "" || seen[filepath.Clean(path)] {
+			return
+		}
+		seen[filepath.Clean(path)] = true
+		out = append(out, Root{Name: name, Path: path})
+	}
+	add("claude", DefaultRoot())
+	add("agents", AgentsRoot())
+	return out
 }
 
 // Written reports what an install did to one skill.
@@ -83,4 +127,23 @@ func InstallAll(root string, skills []Skill) ([]Written, error) {
 		out = append(out, w)
 	}
 	return out, nil
+}
+
+// RootResult is what InstallToRoots did under one root.
+type RootResult struct {
+	Root    Root
+	Written []Written
+	Err     error
+}
+
+// InstallToRoots writes SKILLS under every root, reporting per root. One root
+// failing does not stop the next: a missing ~/.agents parent, or an
+// unwritable one, must not cost the Claude Code install that came before it.
+func InstallToRoots(roots []Root, skills []Skill) []RootResult {
+	out := make([]RootResult, 0, len(roots))
+	for _, r := range roots {
+		w, err := InstallAll(r.Path, skills)
+		out = append(out, RootResult{Root: r, Written: w, Err: err})
+	}
+	return out
 }
