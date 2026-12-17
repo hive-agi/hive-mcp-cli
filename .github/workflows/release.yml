@@ -84,6 +84,7 @@ jobs:
       - name: Check install.sh against the second origin
         run: |
           sh test/second_origin_test.sh
+          sh test/install_self_update_test.sh
           bin/check-second-origin install.sh
 
       - name: Check if tag exists

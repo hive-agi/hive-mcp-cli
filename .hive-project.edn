@@ -2,5 +2,7 @@
  :parent "hive"
  :description "CLI interface for hive-mcp"
  :language :clojure
- :tags ["cli"] 
+ :tags ["cli"]
+ ;; No PR CI on this repo: the review gate runs the Go suite and vet.
+ :gate "go vet ./... && go test ./..."
  :carto {:source-roots ["bb" "dev" "src" "test"]}}

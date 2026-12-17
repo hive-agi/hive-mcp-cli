@@ -43,6 +43,13 @@
 #   --bin-dir DIR      where to put the binaries (default ~/.local/bin)
 #   --version VERSION  install a specific release instead of the latest
 #   --no-skills        skip installing the setup skills
+#   --binaries-only    only download, verify and install the two binaries: no
+#                      skills, no client registration, no setup. `hive update
+#                      --self` runs the release's installer this way.
+#   --require-signature
+#                      refuse when the signature tier cannot run (no pinned key,
+#                      no openssl that verifies Ed25519), instead of reporting
+#                      it unavailable and installing on checksums alone
 #   -h, --help         this
 #
 # Environment: HIVE_BIN_DIR, HIVE_SKILLS_DIR, HIVE_VERSION.
@@ -69,6 +76,8 @@ VERSION="${HIVE_VERSION:-}"
 RUN_SETUP=0
 EMACS=0
 SKILLS=1
+BINARIES_ONLY=0
+REQUIRE_SIG=0
 
 TIER_SUM="not reached"
 TIER_SIG="not reached"
@@ -105,6 +114,9 @@ Options:
   --bin-dir DIR      where to put the binaries (default ~/.local/bin)
   --version VERSION  install a specific release instead of the latest
   --no-skills        skip installing the setup skills
+  --binaries-only    only download, verify and install the binaries
+  --require-signature
+                     refuse when the signature cannot be checked
   -h, --help         this
 
 Every downloaded file is checked against a signed SHA256SUMS before it is made
@@ -297,6 +309,15 @@ download_and_verify() {
   verify_signature || die "$TIER_SIG
     SHA256SUMS did not verify against the key pinned in this installer.
     Nothing was installed. Do not retry: report this."
+  if [ "$REQUIRE_SIG" -eq 1 ]; then
+    case "$TIER_SIG" in
+      verified:*) ;;
+      *) die "$TIER_SIG
+    --require-signature: the signature over SHA256SUMS could not be checked here,
+    so nothing was installed. Install an openssl that verifies Ed25519
+    (macOS: brew install openssl@3) and retry." ;;
+    esac
+  fi
 
   for tool in hive hive-setup-mcp; do
     verify_checksum "$tool-$OS-$ARCH"
@@ -341,6 +362,8 @@ main() {
       --setup) RUN_SETUP=1 ;;
       --emacs) EMACS=1 ;;
       --no-skills) SKILLS=0 ;;
+      --binaries-only) BINARIES_ONLY=1 ;;
+      --require-signature) REQUIRE_SIG=1 ;;
       --bin-dir) shift; BIN_DIR="${1:?--bin-dir needs a path}" ;;
       --version) shift; VERSION="${1:?--version needs a version}" ;;
       -h|--help) usage; exit 0 ;;
@@ -365,6 +388,9 @@ main() {
     download_and_verify
     install_verified
     ok "hive $VERSION -> $BIN_DIR"
+  elif [ "$BINARIES_ONLY" -eq 1 ]; then
+    die "--binaries-only installs a verified release, and no release version is known.
+    Pass --version, or check https://github.com/$REPO/releases is reachable."
   elif install_with_go; then
     ok "built from source -> $BIN_DIR"
   else
@@ -372,6 +398,13 @@ main() {
     No published release to verify and no Go toolchain to build one.
     Install Go 1.21+ (https://go.dev/dl/) and re-run, or clone and build:
       git clone https://github.com/$REPO && cd hive-mcp-cli && go build ./cmd/hive"
+  fi
+
+  # `hive update --self` stages the binaries and swaps them in itself; the
+  # skills, the registration and the next steps belong to a first install.
+  if [ "$BINARIES_ONLY" -eq 1 ]; then
+    report_trust
+    return 0
   fi
 
   PATH="$BIN_DIR:$PATH"

@@ -112,6 +112,12 @@ func RunAll() (*DoctorResult, error) {
 		Checks: CheckVersions(),
 	})
 
+	// Is the hive binary, or a checkout hive update moves, behind?
+	result.Categories = append(result.Categories, Category{
+		Name:   "Updates",
+		Checks: CheckUpdates(),
+	})
+
 	// Environment variables
 	result.Categories = append(result.Categories, Category{
 		Name:   "Environment Variables",
