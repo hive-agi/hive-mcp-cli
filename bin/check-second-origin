@@ -1,0 +1,65 @@
+#!/bin/sh
+# Check install.sh against the SECOND ORIGIN before it is released.
+#
+#   bin/check-second-origin [INSTALL_SH] [ORIGIN]
+#
+# hive-mcp.com serves install.sh.sha256 and hive-signing-key.pub from our own
+# cluster (k8s-agi contexts/home-lab/hive-landing), so a newcomer can check the
+# script GitHub hands them against something that is not GitHub. When a release
+# changes install.sh and that digest is not updated, `sha256sum -c` fails for
+# every newcomer, which is indistinguishable from tampering: v0.5.0 shipped with
+# the v0.3.2 digest.
+#
+# So the release asks the origin first, and refuses to tag when:
+#   - the published sha256 is not the sha256 of this install.sh, or
+#   - the published signing key is not the key install.sh pins.
+# Exit 0: both match. 1: a mismatch (the fix is printed). 2: the origin could
+# not be read; a release must not guess, so the workflow fails on it too.
+set -eu
+
+INSTALL_SH=${1:-install.sh}
+ORIGIN=${2:-${HIVE_SECOND_ORIGIN:-https://hive-mcp.com}}
+SYNC='k8s-agi: contexts/home-lab/hive-landing/sync-installer-digest.sh <hive-mcp-cli checkout at this commit>, commit, merge to main'
+
+[ -f "$INSTALL_SH" ] || { echo "no installer at $INSTALL_SH" >&2; exit 2; }
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+fetch() {
+  curl -fsSL --retry 3 --retry-delay 2 --max-time 20 "$ORIGIN/$1" 2>/dev/null
+}
+
+local_sha=$(sha256_of "$INSTALL_SH")
+if ! published=$(fetch install.sh.sha256); then
+  echo "::error::could not read $ORIGIN/install.sh.sha256; refusing to release an installer the second origin cannot vouch for" >&2
+  exit 2
+fi
+# The file is `<sha>  install.sh`, the format `sha256sum -c` reads.
+published_sha=$(printf '%s\n' "$published" | awk '$2 == "install.sh" { print $1; exit }')
+
+status=0
+if [ "$published_sha" != "$local_sha" ]; then
+  echo "::error::$ORIGIN/install.sh.sha256 says ${published_sha:-<no install.sh line>}, this install.sh is $local_sha. Every newcomer's sha256sum -c would fail. Fix: $SYNC; then re-run this workflow." >&2
+  status=1
+else
+  echo "install.sh sha256 $local_sha matches $ORIGIN/install.sh.sha256"
+fi
+
+pinned=$(sed -n 's/^HIVE_SIGNING_KEY="\(.*\)"$/\1/p' "$INSTALL_SH" | head -1)
+if ! key_file=$(fetch hive-signing-key.pub); then
+  echo "::error::could not read $ORIGIN/hive-signing-key.pub" >&2
+  exit 2
+fi
+# Comments carry the explanation; the key is the one non-comment line.
+served_key=$(printf '%s\n' "$key_file" | grep -v '^#' | grep -v '^[[:space:]]*$' | head -1 || true)
+if [ "$served_key" != "$pinned" ]; then
+  echo "::error::$ORIGIN/hive-signing-key.pub serves '${served_key}', install.sh pins '${pinned}'. Fix: $SYNC." >&2
+  status=1
+else
+  echo "signing key ${pinned:-<none, unsigned>} matches $ORIGIN/hive-signing-key.pub"
+fi
+
+exit "$status"
