@@ -108,18 +108,33 @@ jobs:
       # Raw binaries, not archives. install.sh fetches one file per tool and
       # chmods it; an archive would make the installer depend on tar being
       # present and on the layout inside it.
+      #
+      # The version the binaries report is stamped from the release tag here,
+      # never typed into the source: a hand-set Vers made the v0.5.0 binary
+      # print v0.4.0. The native build is then asked what it reports, and a
+      # binary that does not say the tag fails the release before anything is
+      # published.
       - name: Build release binaries
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           mkdir -p dist
+          ldflags="-s -w -X github.com/hive-agi/hive-mcp-cli/internal/version.Version=${TAG}"
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             os="${target%/*}"; arch="${target#*/}"
             for tool in hive hive-setup-mcp; do
               GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 \
-                go build -trimpath -ldflags "-s -w" \
+                go build -trimpath -ldflags "$ldflags" \
                 -o "dist/$tool-$os-$arch" "./cmd/$tool"
             done
           done
           ls -l dist
+          reported=$(./dist/hive-linux-amd64 help | sed -n 's/^Version: //p')
+          if [ "$reported" != "$TAG" ]; then
+            echo "::error::dist/hive-linux-amd64 reports version '${reported}', the release is ${TAG}"
+            exit 1
+          fi
+          echo "hive-linux-amd64 reports ${reported}"
 
       # The installer ships as a release asset too, so hive-mcp.com can redirect
       # at a RELEASE rather than at a branch: a push to main then changes nobody's
