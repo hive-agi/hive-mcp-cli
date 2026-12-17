@@ -98,7 +98,7 @@ var Cmd = &bonzai.Cmd{
 
 Commands:
   setup   - Install and configure hive-mcp components
-  update  - Fast-forward bb-mcp (--all: hive-mcp too) to the latest release
+  update  - Fast-forward bb-mcp (--all: hive-mcp too); --self: this binary
   start  - Start the hive-mcp backend (the JVM bb-mcp talks to)
   login  - Sign in to your hive account (opens the browser)
   logout  - Sign out and revoke this machine's tokens

@@ -1,10 +1,13 @@
 package hive
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/BuddhiLW/bonzai"
+	"github.com/hive-agi/hive-mcp-cli/internal/selfupdate"
 	"github.com/hive-agi/hive-mcp-cli/internal/setup"
+	"github.com/hive-agi/hive-mcp-cli/internal/version"
 )
 
 // updateCmd fast-forwards the bb-mcp checkout the anchor resolves to (and,
@@ -37,19 +40,63 @@ fast-forwarding the checkout the anchor points at:
   hive update --dry-run    # print the plan, change nothing
 
 Restart your MCP clients afterwards so they launch the new bb-mcp; after
---all, restart the backend too (hive start).`,
+--all, restart the backend too (hive start).
+
+The hive binary itself:
+
+  hive update --self                   # replace this binary with the latest release
+  hive update --self --dry-run         # print the plan, change nothing
+  hive update --self --version v0.6.0  # a specific release
+  hive update --self --force           # also when not behind, or a dev build
+
+--self runs the release's own install.sh, after checking its sha256 against
+the release's SHA256SUMS and against https://hive-mcp.com/install.sh.sha256,
+with --binaries-only --require-signature into a directory next to this
+binary. The installer verifies every binary (sha256, the Ed25519 signature,
+and build provenance when gh is logged in); only then is the new binary
+renamed over this one. Anything that does not verify changes nothing and
+prints the install.sh command to run by hand.
+
+After a command, hive prints one line on stderr when a newer release exists
+(checked at most once a day, cached in ~/.cache/hive/latest.json). It stays
+quiet when stderr is not a terminal, when CI is set, under MCP, and when
+HIVE_NO_UPDATE_CHECK=1.`,
 
 	Do: func(x *bonzai.Cmd, args ...string) error {
 		var opts setup.UpdateOptions
-		for _, a := range args {
-			switch a {
+		var self selfupdate.Request
+		doSelf := false
+		for i := 0; i < len(args); i++ {
+			switch a := args[i]; a {
 			case "--dry-run", "-n":
 				opts.DryRun = true
 			case "--all", "-a":
 				opts.All = true
+			case "--self", "-s":
+				doSelf = true
+			case "--force":
+				self.Force = true
+			case "--version":
+				if i+1 >= len(args) {
+					return fmt.Errorf("--version needs a release, e.g. --version v0.6.0")
+				}
+				i++
+				self.Version = args[i]
 			default:
 				return fmt.Errorf("unknown argument %q (try: hive help update)", a)
 			}
+		}
+		if doSelf {
+			if opts.All {
+				return fmt.Errorf("--self replaces the hive binary only; run hive update --all separately")
+			}
+			self.Current = version.String()
+			self.DryRun = opts.DryRun
+			fmt.Println("hive update --self")
+			return selfupdate.NewUpdater().Run(context.Background(), self)
+		}
+		if self.Force || self.Version != "" {
+			return fmt.Errorf("--force and --version go with --self")
 		}
 		fmt.Println("hive update")
 		if err := setup.RunUpdate(setup.DefaultUpdateSys(), opts); err != nil {
