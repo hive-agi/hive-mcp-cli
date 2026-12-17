@@ -74,6 +74,18 @@ jobs:
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 
+      # hive-mcp.com serves install.sh's sha256 and the signing key from our
+      # cluster (k8s-agi hive-landing), the second origin a newcomer checks the
+      # GitHub download against. v0.5.0 shipped while it still served the
+      # v0.3.2 digest, so `sha256sum -c` failed for everyone. Checked BEFORE the
+      # tag: a mismatch stops the release with nothing tagged or published, and
+      # the error names the k8s-agi step that fixes it. Re-run this workflow
+      # once that has merged (hive-landing picks it up within about a minute).
+      - name: Check install.sh against the second origin
+        run: |
+          sh test/second_origin_test.sh
+          bin/check-second-origin install.sh
+
       - name: Check if tag exists
         id: check_tag
         run: |
