@@ -28,6 +28,7 @@ type Scope string
 const (
 	ScopeOpenID  Scope = "openid"
 	ScopeOffline Scope = "offline_access"
+	ScopeMCP     Scope = "hive:mcp" // calling the MCP endpoint of a remote hive
 )
 
 // Scopes is an ordered scope request.
@@ -162,6 +163,7 @@ type Failure int
 const (
 	FailureOther         Failure = iota
 	FailureUnknownClient         // the realm has no hive-cli client
+	FailureUnknownScope          // the realm does not offer a scope that was asked for
 	FailureCancelled
 	FailureTimedOut
 	FailureDeclined

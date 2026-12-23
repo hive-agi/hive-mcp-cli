@@ -132,7 +132,7 @@ var logoutCmd = &bonzai.Cmd{
 Revokes the artifact token hive login minted for this machine (other machines'
 tokens are untouched), removes it from ~/.m2/settings.xml when it is still the
 one there, ends the session at the sign-in server, and deletes the stored
-credentials.`,
+credentials. Ends the remote MCP sign-in of hive auth mcp-login as well.`,
 
 	Do: func(x *bonzai.Cmd, args ...string) error {
 		d, err := authDeps()
@@ -142,11 +142,14 @@ credentials.`,
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		res, err := pipeline.Logout(ctx, d)
+		ok := color.GreenString("✓")
+		if res.MCPEnded {
+			fmt.Println(ok, "Remote MCP sign-in ended")
+		}
 		if errors.Is(err, domain.ErrNotSignedIn) {
 			fmt.Println("Not signed in.")
 			return nil
 		}
-		ok := color.GreenString("✓")
 		if res.Session != nil && res.Session.ArtifactTokenID != "" {
 			if res.ArtifactRevoked {
 				fmt.Println(ok, "Artifact token revoked")
@@ -168,10 +171,12 @@ credentials.`,
 
 var authCmd = &bonzai.Cmd{
 	Name:  "auth",
-	Short: "who you are signed in as, and the session token",
-	Long: `  hive auth status   who is signed in, where the session is kept, what is wired
-  hive auth token    print a current access token for the store API (scripts)`,
-	Cmds: []*bonzai.Cmd{authStatusCmd, authTokenCmd},
+	Short: "who you are signed in as, and the session tokens",
+	Long: `  hive auth status      who is signed in, where the session is kept, what is wired
+  hive auth token       print a current access token for the store API (scripts)
+  hive auth mcp-login   sign in for the MCP endpoint of a hive that runs elsewhere
+  hive auth mcp-token   print a current access token for that endpoint`,
+	Cmds: []*bonzai.Cmd{authStatusCmd, authTokenCmd, authMCPLoginCmd, authMCPTokenCmd},
 	Do:   func(x *bonzai.Cmd, args ...string) error { return showHelp(x) },
 }
 

@@ -50,17 +50,8 @@ type LoginResult struct {
 // machine's artifact token when the account has a plan, and stores it all.
 func Login(ctx context.Context, d Deps, method domain.Method) (LoginResult, error) {
 	var res LoginResult
-	flow, err := flowFor(policy.ChooseMethod(d.Machine.Environment(), method))
-	if err != nil {
-		return res, err
-	}
-	scopes := policy.DefaultScopes()
-	tok, err := flow.SignIn(ctx, d, scopes)
-	if policy.NeedsOfflineFallback(err) {
-		d.Prompter.Note("this account cannot hold a long-lived session; signing in with a session-length one")
-		res.SessionOnly = true
-		tok, err = flow.SignIn(ctx, d, policy.WithoutOffline(scopes))
-	}
+	tok, sessionOnly, err := signIn(ctx, d, method, policy.DefaultScopes())
+	res.SessionOnly = sessionOnly
 	if err != nil {
 		return res, err
 	}
@@ -113,6 +104,22 @@ func Login(ctx context.Context, d Deps, method domain.Method) (LoginResult, erro
 	return res, nil
 }
 
+// signIn runs one sign-in for scopes, retrying once without offline_access for
+// an account that may not hold an offline session; sessionOnly reports that.
+func signIn(ctx context.Context, d Deps, method domain.Method, scopes domain.Scopes) (tok domain.Tokens, sessionOnly bool, err error) {
+	flow, err := flowFor(policy.ChooseMethod(d.Machine.Environment(), method))
+	if err != nil {
+		return tok, false, err
+	}
+	tok, err = flow.SignIn(ctx, d, scopes)
+	if policy.NeedsOfflineFallback(err) {
+		d.Prompter.Note("this account cannot hold a long-lived session; signing in with a session-length one")
+		tok, err = flow.SignIn(ctx, d, policy.WithoutOffline(scopes))
+		return tok, true, err
+	}
+	return tok, false, err
+}
+
 func saveSecrets(st port.CredentialStore, tok domain.Tokens, artifact string) error {
 	b, err := json.Marshal(tok)
 	if err != nil {
@@ -127,9 +134,11 @@ func saveSecrets(st port.CredentialStore, tok domain.Tokens, artifact string) er
 	return st.Delete(keyArtifact)
 }
 
-func loadTokens(st port.CredentialStore) (domain.Tokens, error) {
+func loadTokens(st port.CredentialStore) (domain.Tokens, error) { return tokensAt(st, keyTokens) }
+
+func tokensAt(st port.CredentialStore, key string) (domain.Tokens, error) {
 	var tok domain.Tokens
-	raw, err := st.Get(keyTokens)
+	raw, err := st.Get(key)
 	if err != nil {
 		return tok, err
 	}
@@ -142,10 +151,18 @@ func AccessToken(ctx context.Context, d Deps) (string, error) {
 	if _, err := d.Sessions.Load(); err != nil {
 		return "", err
 	}
-	tok, err := loadTokens(d.Credentials)
+	t, err := renewed(ctx, d, keyTokens, "hive login")
 	if errors.Is(err, domain.ErrNotFound) {
 		return "", domain.ErrNotSignedIn
 	}
+	return t, err
+}
+
+// renewed is a currently valid access token from the tokens stored under key,
+// refreshed and stored again when it has expired. login is the command that
+// signs in anew; domain.ErrNotFound means nothing is stored there.
+func renewed(ctx context.Context, d Deps, key, login string) (string, error) {
+	tok, err := tokensAt(d.Credentials, key)
 	if err != nil {
 		return "", err
 	}
@@ -153,17 +170,17 @@ func AccessToken(ctx context.Context, d Deps) (string, error) {
 		return tok.Access, nil
 	}
 	if tok.Refresh == "" {
-		return "", errors.New("session expired: run hive login")
+		return "", errors.New("session expired: run " + login)
 	}
 	fresh, err := d.IdP.Refresh(ctx, tok.Refresh)
 	if err != nil {
-		return "", errors.New("session expired or revoked (" + err.Error() + "): run hive login")
+		return "", errors.New("session expired or revoked (" + err.Error() + "): run " + login)
 	}
 	if fresh.Refresh == "" {
 		fresh.Refresh = tok.Refresh // an issuer that does not rotate keeps the old one valid
 	}
 	b, _ := json.Marshal(fresh)
-	_ = d.Credentials.Set(keyTokens, string(b))
+	_ = d.Credentials.Set(key, string(b))
 	return fresh.Access, nil
 }
 
@@ -174,13 +191,16 @@ type LogoutResult struct {
 	ArtifactRevoked bool
 	RevokeError     error
 	SettingsCleaned bool
+	MCPEnded        bool // there was a remote MCP sign-in, and it is gone
 }
 
 // Logout revokes this machine's artifact token, removes it from the Maven
 // settings when it is still the one there, ends the session at the issuer,
-// and deletes every stored secret.
+// and deletes every stored secret. A remote MCP sign-in ends with it, also on
+// a machine that has only that one.
 func Logout(ctx context.Context, d Deps) (LogoutResult, error) {
 	var res LogoutResult
+	res.MCPEnded = endMCP(ctx, d)
 	sess, err := d.Sessions.Load()
 	if err != nil {
 		return res, err
