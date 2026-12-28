@@ -200,9 +200,9 @@ type LogoutResult struct {
 // a machine that has only that one.
 func Logout(ctx context.Context, d Deps) (LogoutResult, error) {
 	var res LogoutResult
-	res.MCPEnded = endMCP(ctx, d)
 	sess, err := d.Sessions.Load()
 	if err != nil {
+		res.MCPEnded = endMCP(ctx, d)
 		return res, err
 	}
 	res.Session = sess
@@ -214,6 +214,9 @@ func Logout(ctx context.Context, d Deps) (LogoutResult, error) {
 		}
 		res.ArtifactRevoked, res.RevokeError = err == nil, err
 	}
+	// Only now: the two sign-ins may share one session at the issuer, and
+	// ending it takes the access the artifact token is revoked with.
+	res.MCPEnded = endMCP(ctx, d)
 	if secret != "" {
 		res.SettingsCleaned, _ = d.Maven.RemoveIfHolds(secret)
 	}

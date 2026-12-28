@@ -32,12 +32,10 @@ func MCPLogin(ctx context.Context, d Deps, method domain.Method) (MCPLoginResult
 	if err != nil {
 		return res, err
 	}
-	previous, _ := tokensAt(d.Credentials, keyMCP)
+	// The replaced token is not revoked: Keycloak ends the client's whole
+	// session, which a second sign-in from the same browser shares.
 	if err := d.Credentials.Set(keyMCP, string(b)); err != nil {
 		return res, err
-	}
-	if previous.Refresh != "" && previous.Refresh != tok.Refresh {
-		_ = d.IdP.Revoke(ctx, previous.Refresh)
 	}
 	res.SessionOnly, res.CredentialsStore = sessionOnly, d.Credentials.Kind()
 	return res, nil

@@ -73,6 +73,44 @@ func TestMCPAccessTokenSaysWhatToRun(t *testing.T) {
 	}
 }
 
+// sharedSession is an issuer where both sign-ins came from one browser session:
+// revoking either refresh token ends every token of the client, as Keycloak does.
+type sharedSession struct {
+	*fakeIdP
+	ended bool
+}
+
+func (s *sharedSession) Revoke(context.Context, string) error { s.ended = true; return nil }
+func (s *sharedSession) Refresh(ctx context.Context, r string) (domain.Tokens, error) {
+	if s.ended {
+		return domain.Tokens{}, &domain.OAuthError{Code: "invalid_grant"}
+	}
+	return s.fakeIdP.Refresh(ctx, r)
+}
+
+func TestSigningInAgainKeepsTheNewTokenAlive(t *testing.T) {
+	w := newWorld(pro, desktop)
+	w.Deps.IdP = &sharedSession{fakeIdP: w.idp}
+	MCPLogin(context.Background(), w.Deps, domain.MethodBrowser)
+	MCPLogin(context.Background(), w.Deps, domain.MethodDevice)
+	w.Clock.(*fakeClock).now = fixedNow.Add(2 * time.Hour)
+	if tok, err := MCPAccessToken(context.Background(), w.Deps); err != nil || tok != "access-refreshed" {
+		t.Errorf("tok=%q err=%v", tok, err)
+	}
+}
+
+func TestLogoutRevokesTheArtifactTokenBeforeTheSharedSessionEnds(t *testing.T) {
+	w := newWorld(pro, desktop)
+	w.Deps.IdP = &sharedSession{fakeIdP: w.idp}
+	Login(context.Background(), w.Deps, "")
+	MCPLogin(context.Background(), w.Deps, "")
+	w.Clock.(*fakeClock).now = fixedNow.Add(2 * time.Hour)
+	res, err := Logout(context.Background(), w.Deps)
+	if err != nil || !res.ArtifactRevoked || !res.MCPEnded || len(w.accounts.live) != 0 || len(w.creds) != 0 {
+		t.Errorf("res=%+v err=%v live=%v left=%v", res, err, w.accounts.live, w.creds)
+	}
+}
+
 func TestLogoutEndsTheMCPSignInToo(t *testing.T) {
 	w := newWorld(pro, desktop)
 	MCPLogin(context.Background(), w.Deps, "")
