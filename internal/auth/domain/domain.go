@@ -58,6 +58,7 @@ type Tokens struct {
 	Refresh   string    `json:"refresh_token,omitempty"`
 	ID        string    `json:"id_token,omitempty"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Scope     string    `json:"scope,omitempty"` // as granted; empty when the issuer did not say
 }
 
 // ValidAt reports whether the access token may still be presented at now.

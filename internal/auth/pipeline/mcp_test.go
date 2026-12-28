@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hive-agi/hive-mcp-cli/internal/auth/domain"
+	"github.com/hive-agi/hive-mcp-cli/internal/auth/policy"
 )
 
 func TestMCPLoginAsksForItsScopeAndLeavesTheAccountAlone(t *testing.T) {
@@ -24,6 +25,37 @@ func TestMCPLoginAsksForItsScopeAndLeavesTheAccountAlone(t *testing.T) {
 	}
 	if tok, err := MCPAccessToken(context.Background(), w.Deps); err != nil || tok != "access-device" {
 		t.Errorf("tok=%q err=%v", tok, err)
+	}
+}
+
+// grantsOnly is an issuer whose device flow drops the scopes it does not offer.
+type grantsOnly struct {
+	*fakeIdP
+	scope string
+}
+
+func (g grantsOnly) PollDevice(ctx context.Context, d domain.DeviceGrant, p domain.PKCE) (domain.Tokens, error) {
+	tok, err := g.fakeIdP.PollDevice(ctx, d, p)
+	tok.Scope = g.scope
+	return tok, err
+}
+
+func TestATokenWithoutTheMCPScopeIsNotASignIn(t *testing.T) {
+	for scope, granted := range map[string]bool{
+		"openid offline_access":          false,
+		"openid hive:mcp2":               false,
+		"openid offline_access hive:mcp": true,
+		"":                               true,
+	} {
+		w := newWorld(pro, desktop)
+		w.Deps.IdP = grantsOnly{fakeIdP: w.idp, scope: scope}
+		_, err := MCPLogin(context.Background(), w.Deps, domain.MethodDevice)
+		if granted != (err == nil) || granted != (len(w.creds) == 1) {
+			t.Errorf("scope %q: err=%v stored=%d", scope, err, len(w.creds))
+		}
+		if !granted && policy.Classify(err) != domain.FailureUnknownScope {
+			t.Errorf("scope %q: classified %v", scope, policy.Classify(err))
+		}
 	}
 }
 

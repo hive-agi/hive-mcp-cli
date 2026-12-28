@@ -28,6 +28,9 @@ func MCPLogin(ctx context.Context, d Deps, method domain.Method) (MCPLoginResult
 	if err != nil {
 		return res, err
 	}
+	if err := policy.CheckGranted(tok, domain.ScopeMCP); err != nil {
+		return res, err
+	}
 	b, err := json.Marshal(tok)
 	if err != nil {
 		return res, err

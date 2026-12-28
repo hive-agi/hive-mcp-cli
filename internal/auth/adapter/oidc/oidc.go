@@ -115,6 +115,7 @@ type tokenResponse struct {
 	RefreshToken string `json:"refresh_token"`
 	IDToken      string `json:"id_token"`
 	ExpiresIn    int    `json:"expires_in"`
+	Scope        string `json:"scope"`
 }
 
 func (p *Provider) grant(ctx context.Context, form url.Values) (domain.Tokens, error) {
@@ -128,7 +129,7 @@ func (p *Provider) grant(ctx context.Context, form url.Values) (domain.Tokens, e
 		return domain.Tokens{}, err
 	}
 	return domain.Tokens{
-		Access: tr.AccessToken, Refresh: tr.RefreshToken, ID: tr.IDToken,
+		Access: tr.AccessToken, Refresh: tr.RefreshToken, ID: tr.IDToken, Scope: tr.Scope,
 		ExpiresAt: policy.ExpiresAt(p.now(), time.Duration(tr.ExpiresIn)*time.Second),
 	}, nil
 }

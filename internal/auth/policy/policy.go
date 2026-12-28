@@ -26,6 +26,21 @@ func DefaultScopes() domain.Scopes { return domain.Scopes{domain.ScopeOpenID, do
 // realm puts that server's audience in the token only when it is asked for.
 func MCPScopes() domain.Scopes { return append(DefaultScopes(), domain.ScopeMCP) }
 
+// CheckGranted refuses tokens that came without scope want. Keycloak's device
+// flow drops a scope it does not know where the browser flow refuses it. An
+// issuer that names no scopes granted what was asked (RFC 6749 section 5.1).
+func CheckGranted(tok domain.Tokens, want domain.Scope) error {
+	if tok.Scope == "" {
+		return nil
+	}
+	for _, s := range strings.Fields(tok.Scope) {
+		if s == string(want) {
+			return nil
+		}
+	}
+	return &domain.OAuthError{Code: "invalid_scope", Description: "the token was granted without " + string(want)}
+}
+
 // WithoutOffline is the fallback scope set for an account whose role does not
 // grant offline_access.
 func WithoutOffline(s domain.Scopes) domain.Scopes {
