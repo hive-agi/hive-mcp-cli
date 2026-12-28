@@ -121,6 +121,10 @@ hive auth token    # a current access token, for scripts that call the store API
 hive logout        # revokes this machine's token, removes it, ends the session
 ```
 
+A hive that runs somewhere else, such as on a server, has its own sign-in:
+`hive auth mcp-login`, then `hive auth mcp-token` prints a current token for its
+`/mcp` endpoint. It is separate from `hive login`, and `hive logout` ends both.
+
 In CI, where no browser is available, pass a token you created in the dashboard:
 `printf %s "$HIVE_ARTIFACT_TOKEN" | hive login --with-token`. Setting
 `HIVE_STORE_TOKEN` overrides the session for store API calls.
@@ -268,6 +272,7 @@ hive guide --install && claude mcp add hive-setup --scope user -- hive-setup-mcp
 | `hive login [--device \| --with-token]` | signs in; creates this machine's artifact token |
 | `hive logout` | revokes and forgets this machine's credentials |
 | `hive auth status \| token` | shows who is signed in; prints an access token |
+| `hive auth mcp-login \| mcp-token` | signs in for the MCP endpoint of a hive that runs elsewhere; prints a token for it |
 | `hive addon search \| show \| add \| coord` | browses the store and loads an addon |
 | `hive addon skill [--owned] [--install]` | writes a Claude Code skill per addon |
 | `hive addon new <id> [--extends <other>]` | scaffolds your own addon |

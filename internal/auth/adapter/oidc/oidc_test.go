@@ -72,13 +72,13 @@ func TestExchangeSendsTheVerifierAndStampsExpiry(t *testing.T) {
 			json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"access_token": "a", "refresh_token": "r", "expires_in": 300})
+		json.NewEncoder(w).Encode(map[string]any{"access_token": "a", "refresh_token": "r", "expires_in": 300, "scope": "openid hive:mcp"})
 	})
 	tok, err := p.ExchangeCode(context.Background(), "c", "http://127.0.0.1:1/callback", policy.NewPKCE("v"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tok.Access != "a" || !tok.ExpiresAt.Equal(p.now().Add(4*time.Minute+30*time.Second)) {
+	if tok.Access != "a" || tok.Scope != "openid hive:mcp" || !tok.ExpiresAt.Equal(p.now().Add(4*time.Minute+30*time.Second)) {
 		t.Errorf("%+v", tok)
 	}
 }

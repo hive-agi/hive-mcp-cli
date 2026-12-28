@@ -28,6 +28,7 @@ type Scope string
 const (
 	ScopeOpenID  Scope = "openid"
 	ScopeOffline Scope = "offline_access"
+	ScopeMCP     Scope = "hive:mcp" // calling the MCP endpoint of a remote hive
 )
 
 // Scopes is an ordered scope request.
@@ -57,6 +58,7 @@ type Tokens struct {
 	Refresh   string    `json:"refresh_token,omitempty"`
 	ID        string    `json:"id_token,omitempty"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Scope     string    `json:"scope,omitempty"` // as granted; empty when the issuer did not say
 }
 
 // ValidAt reports whether the access token may still be presented at now.
@@ -162,6 +164,7 @@ type Failure int
 const (
 	FailureOther         Failure = iota
 	FailureUnknownClient         // the realm has no hive-cli client
+	FailureUnknownScope          // the realm does not offer a scope that was asked for
 	FailureCancelled
 	FailureTimedOut
 	FailureDeclined

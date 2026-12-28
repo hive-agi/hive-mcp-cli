@@ -22,6 +22,25 @@ import (
 // spells its scopes, and an unknown scope fails the whole request.
 func DefaultScopes() domain.Scopes { return domain.Scopes{domain.ScopeOpenID, domain.ScopeOffline} }
 
+// MCPScopes is DefaultScopes plus the one a remote hive demands on /mcp. The
+// realm puts that server's audience in the token only when it is asked for.
+func MCPScopes() domain.Scopes { return append(DefaultScopes(), domain.ScopeMCP) }
+
+// CheckGranted refuses tokens that came without scope want. Keycloak's device
+// flow drops a scope it does not know where the browser flow refuses it. An
+// issuer that names no scopes granted what was asked (RFC 6749 section 5.1).
+func CheckGranted(tok domain.Tokens, want domain.Scope) error {
+	if tok.Scope == "" {
+		return nil
+	}
+	for _, s := range strings.Fields(tok.Scope) {
+		if s == string(want) {
+			return nil
+		}
+	}
+	return &domain.OAuthError{Code: "invalid_scope", Description: "the token was granted without " + string(want)}
+}
+
 // WithoutOffline is the fallback scope set for an account whose role does not
 // grant offline_access.
 func WithoutOffline(s domain.Scopes) domain.Scopes {
@@ -141,6 +160,8 @@ func Classify(err error) domain.Failure {
 	switch {
 	case errors.As(err, &oe) && (oe.Code == "invalid_client" || oe.Code == "unauthorized_client"):
 		return domain.FailureUnknownClient
+	case errors.As(err, &oe) && oe.Code == "invalid_scope":
+		return domain.FailureUnknownScope
 	case errors.As(err, &oe) && oe.Code == "access_denied":
 		return domain.FailureDeclined
 	case errors.As(err, &oe) && oe.Code == "expired_token":
